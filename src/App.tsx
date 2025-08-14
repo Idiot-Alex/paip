@@ -1,7 +1,14 @@
 import { useState } from "react";
 import reactLogo from "./assets/react.svg";
 import { invoke } from "@tauri-apps/api/core";
-import { Plus, ChevronRight, MoreVertical, Settings, FolderOpen } from "lucide-react";
+import {
+  Plus,
+  ChevronRight,
+  MoreVertical,
+  Settings,
+  FolderOpen,
+  Search,
+} from "lucide-react";
 import Navbar from "./components/Navbar";
 import "./App.css";
 
@@ -26,6 +33,35 @@ function App() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState("");
   const [newCollectionPath, setNewCollectionPath] = useState("");
+  const [searchKeyword, setSearchKeyword] = useState("");
+
+  // 搜索过滤功能
+  const filteredCollections = collections.map((collection) => {
+    if (!searchKeyword.trim()) {
+      return collection;
+    }
+
+    const keyword = searchKeyword.toLowerCase().trim();
+    
+    // 过滤API请求
+    const filteredRequests = collection.requests.filter((request) =>
+      request.name.toLowerCase().includes(keyword) ||
+      request.url.toLowerCase().includes(keyword) ||
+      request.method.toLowerCase().includes(keyword)
+    );
+
+    // 如果collection名称匹配或者有匹配的API请求，则显示该collection
+    const collectionMatches = collection.name.toLowerCase().includes(keyword);
+    
+    if (collectionMatches || filteredRequests.length > 0) {
+      return {
+        ...collection,
+        requests: collectionMatches ? collection.requests : filteredRequests
+      };
+    }
+    
+    return null;
+  }).filter(Boolean) as Collection[];
 
   async function greet() {
     // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -203,17 +239,53 @@ function App() {
         <aside className="min-h-full w-64 bg-base-200 text-base-content flex flex-col">
           {/* 第一行：Logo 和标题 */}
           <div className="p-4 border-b border-base-300">
-            <div className="flex items-center gap-3">
-              <div className="avatar placeholder">
-                <div className="bg-primary text-primary-content rounded-xl w-10 h-10">
-                  <span className="text-lg font-bold flex items-center justify-center w-full h-full">
-                    P
-                  </span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="avatar placeholder">
+                  <div className="bg-primary text-primary-content rounded-xl w-10 h-10">
+                    <span className="text-lg font-bold flex items-center justify-center w-full h-full">
+                      P
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold">Papi</h1>
+                  <p className="text-xs text-base-content/70">API 管理工具</p>
                 </div>
               </div>
-              <div>
-                <h1 className="text-xl font-bold">Papi</h1>
-                <p className="text-xs text-base-content/70">API 管理工具</p>
+              <div className="dropdown dropdown-end">
+                <button
+                  tabIndex={0}
+                  className="btn btn-ghost btn-square btn-sm"
+                >
+                  <MoreVertical className="w-4 h-4 text-gray-500" />
+                </button>
+                <ul
+                  tabIndex={0}
+                  className="dropdown-content menu bg-base-100 rounded-box z-[1] w-52 p-2 shadow-lg border border-base-300"
+                >
+                  <li>
+                    <a
+                      onClick={() => setShowCreateModal(true)}
+                      className="flex items-center gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Create Collection
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      onClick={() => {
+                        // TODO: 实现打开 Collection 的逻辑
+                        console.log("Open collection clicked");
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      Open Collection
+                    </a>
+                  </li>
+                </ul>
               </div>
             </div>
           </div>
@@ -228,65 +300,96 @@ function App() {
                   onClick={() => setShowCreateModal(true)}
                 >
                   <Plus className="w-4 h-4" />
-                  新建 Collection
+                  Create Collection
                 </button>
               </div>
 
+              {/* 搜索框 */}
+              <div className="mb-4">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="搜索API请求..."
+                    className="input input-bordered input-sm w-full pl-9"
+                    value={searchKeyword}
+                    onChange={(e) => setSearchKeyword(e.target.value)}
+                  />
+                </div>
+              </div>
+
               {/* Collections */}
-              {collections.map((collection) => (
-                <div key={collection.id} className="mb-1">
-                  <details className="group">
-                    <summary className="flex items-center justify-between px-2 py-1.5 hover:bg-gray-100 cursor-pointer list-none rounded">
-                      <div className="flex items-center gap-1.5">
-                        <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90 text-gray-500" />
-                        <span className="text-sm text-gray-800 font-normal">
-                          {collection.name}
-                        </span>
-                      </div>
-                      <button className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-200 rounded">
-                        <MoreVertical className="w-3 h-3 text-gray-500" />
-                      </button>
-                    </summary>
-                    <div className="ml-4 mt-0.5">
-                      {/* API 请求列表 */}
-                      {collection.requests.map((request) => (
-                        <div
-                          key={request.id}
-                          className="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 cursor-pointer rounded ml-1"
-                        >
-                          <span
-                            className={`text-xs font-semibold px-1 py-0.5 rounded text-white ${
-                              request.method === "GET"
-                                ? "bg-green-600"
-                                : request.method === "POST"
-                                  ? "bg-purple-600"
-                                  : request.method === "PUT"
-                                    ? "bg-blue-600"
-                                    : request.method === "DELETE"
-                                      ? "bg-red-600"
-                                      : "bg-gray-600"
-                            }`}
-                          >
-                            {request.method}
-                          </span>
-                          <span className="text-sm text-gray-800">
-                            {request.name}
+              {filteredCollections.length > 0 ? (
+                filteredCollections.map((collection) => (
+                  <div key={collection.id} className="mb-1">
+                    <details className="group">
+                      <summary className="flex items-center justify-between px-2 py-1.5 hover:bg-gray-100 cursor-pointer list-none rounded">
+                        <div className="flex items-center gap-1.5">
+                          <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90 text-gray-500" />
+                          <span className="text-sm text-gray-800 font-normal">
+                            {collection.name}
                           </span>
                         </div>
-                      ))}
+                        <button className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-200 rounded">
+                          <MoreVertical className="w-3 h-3 text-gray-500" />
+                        </button>
+                      </summary>
+                      <div className="ml-4 mt-0.5">
+                        {/* API 请求列表 */}
+                        {collection.requests.map((request) => (
+                          <div
+                            key={request.id}
+                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 cursor-pointer rounded ml-1"
+                          >
+                            <span
+                              className={`text-xs font-semibold px-1 py-0.5 rounded text-white ${
+                                request.method === "GET"
+                                  ? "bg-green-600"
+                                  : request.method === "POST"
+                                    ? "bg-purple-600"
+                                    : request.method === "PUT"
+                                      ? "bg-blue-600"
+                                      : request.method === "DELETE"
+                                        ? "bg-red-600"
+                                        : "bg-gray-600"
+                              }`}
+                            >
+                              {request.method}
+                            </span>
+                            <span className="text-sm text-gray-800">
+                              {request.name}
+                            </span>
+                          </div>
+                        ))}
 
-                      {/* 添加新请求按钮 */}
-                      <button
-                        className="flex items-center gap-2 px-2 py-1.5 w-full text-left hover:bg-gray-100 text-gray-600 text-sm ml-1 rounded"
-                        onClick={() => addApiRequest(collection.id)}
-                      >
-                        <Plus className="w-3 h-3" />
-                        新建请求
-                      </button>
-                    </div>
-                  </details>
+                        {/* 添加新请求按钮 */}
+                        <button
+                          className="flex items-center gap-2 px-2 py-1.5 w-full text-left hover:bg-gray-100 text-gray-600 text-sm ml-1 rounded"
+                          onClick={() => addApiRequest(collection.id)}
+                        >
+                          <Plus className="w-3 h-3" />
+                          新建请求
+                        </button>
+                      </div>
+                    </details>
+                  </div>
+                ))
+              ) : searchKeyword.trim() ? (
+                <div className="text-center py-8">
+                  <div className="text-gray-400 mb-2">
+                    <Search className="w-8 h-8 mx-auto" />
+                  </div>
+                  <p className="text-sm text-gray-500">
+                    未找到匹配 "{searchKeyword}" 的API请求
+                  </p>
                 </div>
-              ))}
+              ) : collections.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-sm text-gray-500">
+                    还没有API集合，点击上方按钮创建吧
+                  </p>
+                </div>
+              ) : null}
             </div>
           </div>
 
