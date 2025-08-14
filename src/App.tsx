@@ -1,6 +1,8 @@
 import { useState } from "react";
 import reactLogo from "./assets/react.svg";
 import { invoke } from "@tauri-apps/api/core";
+import { Plus, ChevronRight, MoreVertical, Settings, FolderOpen } from "lucide-react";
+import Navbar from "./components/Navbar";
 import "./App.css";
 
 interface ApiRequest {
@@ -106,29 +108,7 @@ function App() {
 
       {/* Drawer content - main content area */}
       <div className="drawer-content flex flex-col">
-        {/* Navbar */}
-        <div className="navbar bg-base-200 shadow-sm lg:hidden">
-          <div className="flex-none">
-            <label htmlFor="drawer-toggle" className="btn btn-square btn-ghost">
-              <svg
-                className="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </label>
-          </div>
-          <div className="flex-1">
-            <a className="btn btn-ghost text-xl">Papi</a>
-          </div>
-        </div>
+        <Navbar />
 
         {/* Main content */}
         <main className="flex-1 p-6 lg:p-8">
@@ -247,19 +227,7 @@ function App() {
                   className="btn btn-outline btn-sm w-full"
                   onClick={() => setShowCreateModal(true)}
                 >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
+                  <Plus className="w-4 h-4" />
                   新建 Collection
                 </button>
               </div>
@@ -270,31 +238,13 @@ function App() {
                   <details className="group">
                     <summary className="flex items-center justify-between px-2 py-1.5 hover:bg-gray-100 cursor-pointer list-none rounded">
                       <div className="flex items-center gap-1.5">
-                        <svg
-                          className="w-3 h-3 transition-transform group-open:rotate-90 text-gray-500"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5l7 7-7 7"
-                          />
-                        </svg>
+                        <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90 text-gray-500" />
                         <span className="text-sm text-gray-800 font-normal">
                           {collection.name}
                         </span>
                       </div>
                       <button className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-200 rounded">
-                        <svg
-                          className="w-3 h-3 text-gray-500"
-                          fill="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
-                        </svg>
+                        <MoreVertical className="w-3 h-3 text-gray-500" />
                       </button>
                     </summary>
                     <div className="ml-4 mt-0.5">
@@ -330,19 +280,7 @@ function App() {
                         className="flex items-center gap-2 px-2 py-1.5 w-full text-left hover:bg-gray-100 text-gray-600 text-sm ml-1 rounded"
                         onClick={() => addApiRequest(collection.id)}
                       >
-                        <svg
-                          className="w-3 h-3"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M12 4v16m8-8H4"
-                          />
-                        </svg>
+                        <Plus className="w-3 h-3" />
                         新建请求
                       </button>
                     </div>
@@ -359,25 +297,7 @@ function App() {
                 <div>版本 v1.0.0</div>
               </div>
               <button className="btn btn-ghost btn-sm btn-square">
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                </svg>
+                <Settings className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -416,19 +336,7 @@ function App() {
                   onChange={(e) => setNewCollectionPath(e.target.value)}
                 />
                 <button className="btn btn-outline" onClick={selectDirectory}>
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2-2H5a2 2 0 00-2 2v5a2 2 0 002 2z"
-                    />
-                  </svg>
+                  <FolderOpen className="w-4 h-4" />
                   选择
                 </button>
               </div>
