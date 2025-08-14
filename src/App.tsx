@@ -16,6 +16,11 @@ import {
   Bug,
   Github,
   Copy,
+  Play,
+  Edit,
+  Trash2,
+  Folder,
+  Code,
 } from "lucide-react";
 import Navbar from "./components/Navbar";
 import "./App.css";
@@ -43,34 +48,44 @@ function App() {
   const [newCollectionPath, setNewCollectionPath] = useState("");
   const [searchKeyword, setSearchKeyword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [showNewRequestModal, setShowNewRequestModal] = useState(false);
+  const [selectedCollectionId, setSelectedCollectionId] = useState("");
+  const [requestType, setRequestType] = useState<"http" | "curl">("http");
+  const [newRequestName, setNewRequestName] = useState("");
+  const [newRequestMethod, setNewRequestMethod] = useState("GET");
+  const [newRequestUrl, setNewRequestUrl] = useState("");
+  const [newRequestCurl, setNewRequestCurl] = useState("");
 
   // 搜索过滤功能
-  const filteredCollections = collections.map((collection) => {
-    if (!searchKeyword.trim()) {
-      return collection;
-    }
+  const filteredCollections = collections
+    .map((collection) => {
+      if (!searchKeyword.trim()) {
+        return collection;
+      }
 
-    const keyword = searchKeyword.toLowerCase().trim();
-    
-    // 过滤API请求
-    const filteredRequests = collection.requests.filter((request) =>
-      request.name.toLowerCase().includes(keyword) ||
-      request.url.toLowerCase().includes(keyword) ||
-      request.method.toLowerCase().includes(keyword)
-    );
+      const keyword = searchKeyword.toLowerCase().trim();
 
-    // 如果collection名称匹配或者有匹配的API请求，则显示该collection
-    const collectionMatches = collection.name.toLowerCase().includes(keyword);
-    
-    if (collectionMatches || filteredRequests.length > 0) {
-      return {
-        ...collection,
-        requests: collectionMatches ? collection.requests : filteredRequests
-      };
-    }
-    
-    return null;
-  }).filter(Boolean) as Collection[];
+      // 过滤API请求
+      const filteredRequests = collection.requests.filter(
+        (request) =>
+          request.name.toLowerCase().includes(keyword) ||
+          request.url.toLowerCase().includes(keyword) ||
+          request.method.toLowerCase().includes(keyword),
+      );
+
+      // 如果collection名称匹配或者有匹配的API请求，则显示该collection
+      const collectionMatches = collection.name.toLowerCase().includes(keyword);
+
+      if (collectionMatches || filteredRequests.length > 0) {
+        return {
+          ...collection,
+          requests: collectionMatches ? collection.requests : filteredRequests,
+        };
+      }
+
+      return null;
+    })
+    .filter(Boolean) as Collection[];
 
   async function greet() {
     // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -124,9 +139,11 @@ function App() {
         const collection = (await invoke("load_collection", {
           filePath: selectedFile,
         })) as Collection;
-        
+
         // 检查是否已经存在相同的collection
-        const existingIndex = collections.findIndex(c => c.filePath === selectedFile);
+        const existingIndex = collections.findIndex(
+          (c) => c.filePath === selectedFile,
+        );
         if (existingIndex !== -1) {
           // 如果存在，更新该collection
           const updatedCollections = [...collections];
@@ -144,23 +161,83 @@ function App() {
     }
   };
 
-  const addApiRequest = async (collectionId: string) => {
+  const removeCollection = (collectionId: string) => {
+    const collectionToRemove = collections.find((c) => c.id === collectionId);
+    if (
+      collectionToRemove &&
+      confirm(`确定要删除 Collection "${collectionToRemove.name}" 吗？`)
+    ) {
+      setCollections(collections.filter((c) => c.id !== collectionId));
+    }
+  };
+
+  const parseCurlCommand = (curlCommand: string) => {
+    // 简单的cURL解析器
+    const trimmed = curlCommand.trim();
+
+    // 提取方法
+    let method = "GET";
+    if (trimmed.includes("-X ") || trimmed.includes("--request ")) {
+      const methodMatch = trimmed.match(/(?:-X|--request)\s+([A-Z]+)/i);
+      if (methodMatch) {
+        method = methodMatch[1].toUpperCase();
+      }
+    } else if (trimmed.includes("-d ") || trimmed.includes("--data")) {
+      method = "POST";
+    }
+
+    // 提取URL
+    let url = "";
+    const urlMatch = trimmed.match(
+      /curl\s+(?:-[^\s]+\s+)*['"]?([^'"\s]+)['"]?/,
+    );
+    if (urlMatch) {
+      url = urlMatch[1];
+    }
+
+    return { method, url };
+  };
+
+  const clearNewRequestForm = () => {
+    setNewRequestName("");
+    setNewRequestMethod("GET");
+    setNewRequestUrl("");
+    setNewRequestCurl("");
+    setRequestType("http");
+    setSelectedCollectionId("");
+  };
+
+  const createNewRequest = async () => {
+    if (!newRequestName.trim() || !selectedCollectionId) return;
+
+    let method = newRequestMethod;
+    let url = newRequestUrl;
+
+    if (requestType === "curl") {
+      if (!newRequestCurl.trim()) return;
+      const parsed = parseCurlCommand(newRequestCurl);
+      method = parsed.method;
+      url = parsed.url;
+    } else {
+      if (!newRequestUrl.trim()) return;
+    }
+
     const newRequest: ApiRequest = {
-      id: `${collectionId}-${Date.now()}`,
-      name: "新建请求",
-      method: "GET",
-      url: "/api/example",
+      id: `${selectedCollectionId}-${Date.now()}`,
+      name: newRequestName.trim(),
+      method: method,
+      url: url,
     };
 
     const updatedCollections = collections.map((collection) =>
-      collection.id === collectionId
+      collection.id === selectedCollectionId
         ? { ...collection, requests: [...collection.requests, newRequest] }
         : collection,
     );
 
-    // 找到更新的collection并保存到文件
+    // 保存到文件
     const updatedCollection = updatedCollections.find(
-      (c) => c.id === collectionId,
+      (c) => c.id === selectedCollectionId,
     );
     if (updatedCollection) {
       try {
@@ -169,9 +246,139 @@ function App() {
           collection: updatedCollection,
         });
         setCollections(updatedCollections);
+        setShowNewRequestModal(false);
+        clearNewRequestForm();
+        setErrorMessage("");
       } catch (error) {
         console.error("保存 API 请求失败:", error);
         setErrorMessage(`保存 API 请求失败: ${error}`);
+      }
+    }
+  };
+
+  const renameRequest = async (collectionId: string, requestId: string) => {
+    const collection = collections.find(c => c.id === collectionId);
+    if (!collection) return;
+    
+    const request = collection.requests.find(r => r.id === requestId);
+    if (!request) return;
+
+    const newName = prompt("请输入新的请求名称:", request.name);
+    if (newName && newName.trim() && newName.trim() !== request.name) {
+      const updatedRequests = collection.requests.map(r =>
+        r.id === requestId ? { ...r, name: newName.trim() } : r
+      );
+      const updatedCollection = { ...collection, requests: updatedRequests };
+      
+      try {
+        await invoke("save_collection", {
+          filePath: updatedCollection.filePath,
+          collection: updatedCollection,
+        });
+        setCollections(collections.map(c =>
+          c.id === collectionId ? updatedCollection : c
+        ));
+        setErrorMessage("");
+      } catch (error) {
+        console.error("重命名请求失败:", error);
+        setErrorMessage(`重命名请求失败: ${error}`);
+      }
+    }
+  };
+
+  const cloneRequest = async (collectionId: string, requestId: string) => {
+    const collection = collections.find(c => c.id === collectionId);
+    if (!collection) return;
+    
+    const request = collection.requests.find(r => r.id === requestId);
+    if (!request) return;
+
+    const clonedRequest: ApiRequest = {
+      ...request,
+      id: `${collectionId}-${Date.now()}`,
+      name: `${request.name} (Copy)`,
+    };
+
+    const updatedCollection = {
+      ...collection,
+      requests: [...collection.requests, clonedRequest],
+    };
+
+    try {
+      await invoke("save_collection", {
+        filePath: updatedCollection.filePath,
+        collection: updatedCollection,
+      });
+      setCollections(collections.map(c =>
+        c.id === collectionId ? updatedCollection : c
+      ));
+      setErrorMessage("");
+    } catch (error) {
+      console.error("克隆请求失败:", error);
+      setErrorMessage(`克隆请求失败: ${error}`);
+    }
+  };
+
+  const deleteRequest = async (collectionId: string, requestId: string) => {
+    const collection = collections.find(c => c.id === collectionId);
+    if (!collection) return;
+    
+    const request = collection.requests.find(r => r.id === requestId);
+    if (!request) return;
+
+    if (confirm(`确定要删除请求 "${request.name}" 吗？`)) {
+      const updatedCollection = {
+        ...collection,
+        requests: collection.requests.filter(r => r.id !== requestId),
+      };
+
+      try {
+        await invoke("save_collection", {
+          filePath: updatedCollection.filePath,
+          collection: updatedCollection,
+        });
+        setCollections(collections.map(c =>
+          c.id === collectionId ? updatedCollection : c
+        ));
+        setErrorMessage("");
+      } catch (error) {
+        console.error("删除请求失败:", error);
+        setErrorMessage(`删除请求失败: ${error}`);
+      }
+    }
+  };
+
+  const runRequest = (request: ApiRequest) => {
+    // TODO: 实现请求执行功能
+    console.log("运行请求:", request);
+  };
+
+  const generateCode = (request: ApiRequest) => {
+    // TODO: 实现代码生成功能
+    console.log("生成代码:", request);
+  };
+
+  const renameCollection = async (collectionId: string) => {
+    const collection = collections.find((c) => c.id === collectionId);
+    if (!collection) return;
+
+    const newName = prompt("请输入新的 Collection 名称:", collection.name);
+    if (newName && newName.trim() && newName.trim() !== collection.name) {
+      const updatedCollection = { ...collection, name: newName.trim() };
+      try {
+        await invoke("save_collection", {
+          filePath: updatedCollection.filePath,
+          collection: updatedCollection,
+        });
+        setCollections(
+          collections.map((c) =>
+            c.id === collectionId ? updatedCollection : c,
+          ),
+        );
+        setErrorMessage("");
+      } catch (error) {
+        console.error("重命名 Collection 失败:", error);
+        setErrorMessage(`重命名 Collection 失败: ${error}`);
       }
     }
   };
@@ -350,7 +557,7 @@ function App() {
                 </button>
               </div>
             )}
-            
+
             <div className="space-y-2">
               {/* 搜索框 */}
               <div className="mb-4">
@@ -392,46 +599,212 @@ function App() {
                             {collection.name}
                           </span>
                         </div>
-                        <button className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-200 rounded">
-                          <MoreVertical className="w-3 h-3 text-gray-500" />
-                        </button>
+                        <div className="dropdown dropdown-end">
+                          <button
+                            tabIndex={0}
+                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-200 rounded"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <MoreVertical className="w-3 h-3 text-gray-500" />
+                          </button>
+                          <ul
+                            tabIndex={0}
+                            className="dropdown-content menu bg-base-100 rounded-box z-[1] w-52 p-2 shadow-lg border border-base-300"
+                          >
+                            <li>
+                              <a
+                                onClick={() => {
+                                  setSelectedCollectionId(collection.id);
+                                  setShowNewRequestModal(true);
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Plus className="w-4 h-4" />
+                                New Request
+                              </a>
+                            </li>
+                            <li>
+                              <a
+                                onClick={() => {
+                                  // TODO: 实现新建文件夹功能
+                                  console.log("New Folder clicked");
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Folder className="w-4 h-4" />
+                                New Folder
+                              </a>
+                            </li>
+                            <div className="divider my-1"></div>
+                            <li>
+                              <a
+                                onClick={() => {
+                                  // TODO: 实现克隆功能
+                                  console.log(
+                                    "Clone collection:",
+                                    collection.id,
+                                  );
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Copy className="w-4 h-4" />
+                                Clone
+                              </a>
+                            </li>
+                            <li>
+                              <a
+                                onClick={() => {
+                                  // TODO: 实现运行功能
+                                  console.log("Run collection:", collection.id);
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Play className="w-4 h-4" />
+                                Run
+                              </a>
+                            </li>
+                            <li>
+                              <a
+                                onClick={() => renameCollection(collection.id)}
+                                className="flex items-center gap-2"
+                              >
+                                <Edit className="w-4 h-4" />
+                                Rename
+                              </a>
+                            </li>
+                            <li>
+                              <a
+                                onClick={() => {
+                                  // TODO: 实现导出功能
+                                  console.log(
+                                    "Export collection:",
+                                    collection.id,
+                                  );
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Download className="w-4 h-4" />
+                                Export
+                              </a>
+                            </li>
+                            <div className="divider my-1"></div>
+                            <li>
+                              <a
+                                onClick={() => removeCollection(collection.id)}
+                                className="flex items-center gap-2 text-red-600"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                                Remove
+                              </a>
+                            </li>
+                            <li>
+                              <a
+                                onClick={() => {
+                                  // TODO: 实现设置功能
+                                  console.log(
+                                    "Collection settings:",
+                                    collection.id,
+                                  );
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Settings className="w-4 h-4" />
+                                Settings
+                              </a>
+                            </li>
+                          </ul>
+                        </div>
                       </summary>
                       <div className="ml-4 mt-0.5">
                         {/* API 请求列表 */}
                         {collection.requests.map((request) => (
                           <div
                             key={request.id}
-                            className="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 cursor-pointer rounded ml-1"
+                            className="group flex items-center justify-between px-2 py-1.5 hover:bg-gray-100 cursor-pointer rounded ml-1"
                           >
-                            <span
-                              className={`text-xs font-semibold px-1 py-0.5 rounded text-white ${
-                                request.method === "GET"
-                                  ? "bg-green-600"
-                                  : request.method === "POST"
-                                    ? "bg-purple-600"
-                                    : request.method === "PUT"
-                                      ? "bg-blue-600"
-                                      : request.method === "DELETE"
-                                        ? "bg-red-600"
-                                        : "bg-gray-600"
-                              }`}
-                            >
-                              {request.method}
-                            </span>
-                            <span className="text-sm text-gray-800">
-                              {request.name}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-xs font-semibold px-1 py-0.5 rounded text-white ${
+                                  request.method === "GET"
+                                    ? "bg-green-600"
+                                    : request.method === "POST"
+                                      ? "bg-purple-600"
+                                      : request.method === "PUT"
+                                        ? "bg-blue-600"
+                                        : request.method === "DELETE"
+                                          ? "bg-red-600"
+                                          : "bg-gray-600"
+                                }`}
+                              >
+                                {request.method}
+                              </span>
+                              <span className="text-sm text-gray-800">
+                                {request.name}
+                              </span>
+                            </div>
+                            
+                            <div className="dropdown dropdown-end">
+                              <button
+                                tabIndex={0}
+                                className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-200 rounded"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <MoreVertical className="w-3 h-3 text-gray-500" />
+                              </button>
+                              <ul
+                                tabIndex={0}
+                                className="dropdown-content menu bg-base-100 rounded-box z-[1] w-48 p-2 shadow-lg border border-base-300"
+                              >
+                                <li>
+                                  <a
+                                    onClick={() => renameRequest(collection.id, request.id)}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Edit className="w-4 h-4" />
+                                    Rename
+                                  </a>
+                                </li>
+                                <li>
+                                  <a
+                                    onClick={() => cloneRequest(collection.id, request.id)}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Copy className="w-4 h-4" />
+                                    Clone
+                                  </a>
+                                </li>
+                                <li>
+                                  <a
+                                    onClick={() => runRequest(request)}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Play className="w-4 h-4" />
+                                    Run
+                                  </a>
+                                </li>
+                                <li>
+                                  <a
+                                    onClick={() => generateCode(request)}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Code className="w-4 h-4" />
+                                    Generate Code
+                                  </a>
+                                </li>
+                                <div className="divider my-1"></div>
+                                <li>
+                                  <a
+                                    onClick={() => deleteRequest(collection.id, request.id)}
+                                    className="flex items-center gap-2 text-red-600"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                    Delete
+                                  </a>
+                                </li>
+                              </ul>
+                            </div>
                           </div>
                         ))}
-
-                        {/* 添加新请求按钮 */}
-                        <button
-                          className="flex items-center gap-2 px-2 py-1.5 w-full text-left hover:bg-gray-100 text-gray-600 text-sm ml-1 rounded"
-                          onClick={() => addApiRequest(collection.id)}
-                        >
-                          <Plus className="w-3 h-3" />
-                          新建请求
-                        </button>
                       </div>
                     </details>
                   </div>
@@ -540,6 +913,136 @@ function App() {
               setShowCreateModal(false);
               setNewCollectionName("");
               setNewCollectionPath("");
+            }}
+          ></div>
+        </div>
+      )}
+
+      {/* New Request 弹窗 */}
+      {showNewRequestModal && (
+        <div className="modal modal-open">
+          <div className="modal-box max-w-2xl">
+            <h3 className="font-bold text-lg mb-6">创建新请求</h3>
+
+            {/* 请求名称 */}
+            <div className="form-control w-full mb-4">
+              <label className="label">
+                <span className="label-text">请求名称</span>
+              </label>
+              <input
+                type="text"
+                placeholder="请输入请求名称"
+                className="input input-bordered w-full"
+                value={newRequestName}
+                onChange={(e) => setNewRequestName(e.target.value)}
+              />
+            </div>
+
+            {/* 请求类型选择 */}
+            <div className="form-control w-full mb-4">
+              <label className="label">
+                <span className="label-text">请求类型</span>
+              </label>
+              <div className="tabs tabs-bordered">
+                <button
+                  className={`tab ${requestType === "http" ? "tab-active" : ""}`}
+                  onClick={() => setRequestType("http")}
+                >
+                  HTTP
+                </button>
+                <button
+                  className={`tab ${requestType === "curl" ? "tab-active" : ""}`}
+                  onClick={() => setRequestType("curl")}
+                >
+                  cURL
+                </button>
+              </div>
+            </div>
+
+            {/* HTTP 模式 */}
+            {requestType === "http" && (
+              <div className="space-y-4">
+                <div className="form-control w-full">
+                  <label className="label">
+                    <span className="label-text">请求方法</span>
+                  </label>
+                  <select
+                    className="select select-bordered w-full"
+                    value={newRequestMethod}
+                    onChange={(e) => setNewRequestMethod(e.target.value)}
+                  >
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="DELETE">DELETE</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="HEAD">HEAD</option>
+                    <option value="OPTIONS">OPTIONS</option>
+                  </select>
+                </div>
+                <div className="form-control w-full">
+                  <label className="label">
+                    <span className="label-text">请求URL</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="https://api.example.com/endpoint"
+                    className="input input-bordered w-full"
+                    value={newRequestUrl}
+                    onChange={(e) => setNewRequestUrl(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* cURL 模式 */}
+            {requestType === "curl" && (
+              <div className="form-control w-full">
+                <label className="label">
+                  <span className="label-text">cURL 命令</span>
+                </label>
+                <textarea
+                  className="textarea textarea-bordered h-32"
+                  placeholder="curl -X GET https://api.example.com/endpoint"
+                  value={newRequestCurl}
+                  onChange={(e) => setNewRequestCurl(e.target.value)}
+                />
+                <label className="label">
+                  <span className="label-text-alt text-gray-500">
+                    支持 -X, --request, -d, --data 等常用参数
+                  </span>
+                </label>
+              </div>
+            )}
+
+            <div className="modal-action">
+              <button
+                className="btn btn-ghost"
+                onClick={() => {
+                  setShowNewRequestModal(false);
+                  clearNewRequestForm();
+                }}
+              >
+                取消
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={createNewRequest}
+                disabled={
+                  !newRequestName.trim() ||
+                  (requestType === "http" && !newRequestUrl.trim()) ||
+                  (requestType === "curl" && !newRequestCurl.trim())
+                }
+              >
+                创建请求
+              </button>
+            </div>
+          </div>
+          <div
+            className="modal-backdrop"
+            onClick={() => {
+              setShowNewRequestModal(false);
+              clearNewRequestForm();
             }}
           ></div>
         </div>
