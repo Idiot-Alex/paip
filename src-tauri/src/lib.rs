@@ -83,6 +83,30 @@ async fn save_collection(file_path: String, collection: Collection) -> Result<()
 }
 
 #[tauri::command]
+async fn select_json_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    use tokio::sync::oneshot;
+    
+    let (tx, rx) = oneshot::channel();
+    
+    app.dialog()
+        .file()
+        .add_filter("JSON files", &["json"])
+        .pick_file(move |result| {
+            let _ = tx.send(result);
+        });
+    
+    match rx.await {
+        Ok(Some(path)) => {
+            let path_str = path.to_string();
+            Ok(Some(path_str))
+        },
+        Ok(None) => Ok(None),
+        Err(_) => Err("接收结果失败".to_string()),
+    }
+}
+
+#[tauri::command]
 async fn load_collection(file_path: String) -> Result<Collection, String> {
     let content = fs::read_to_string(&file_path)
         .await
@@ -104,7 +128,8 @@ pub fn run() {
             create_collection_file,
             select_directory,
             save_collection,
-            load_collection
+            load_collection,
+            select_json_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -8,6 +8,14 @@ import {
   Settings,
   FolderOpen,
   Search,
+  FileText,
+  MessageCircle,
+  ExternalLink,
+  Download,
+  BookOpen,
+  Bug,
+  Github,
+  Copy,
 } from "lucide-react";
 import Navbar from "./components/Navbar";
 import "./App.css";
@@ -34,6 +42,7 @@ function App() {
   const [newCollectionName, setNewCollectionName] = useState("");
   const [newCollectionPath, setNewCollectionPath] = useState("");
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
   // 搜索过滤功能
   const filteredCollections = collections.map((collection) => {
@@ -88,9 +97,10 @@ function App() {
         setNewCollectionName("");
         setNewCollectionPath("");
         setShowCreateModal(false);
+        setErrorMessage("");
       } catch (error) {
         console.error("创建 collection 失败:", error);
-        // 这里可以添加错误提示
+        setErrorMessage(`创建 Collection 失败: ${error}`);
       }
     }
   };
@@ -104,6 +114,33 @@ function App() {
       }
     } catch (error) {
       console.error("选择目录失败:", error);
+    }
+  };
+
+  const openCollection = async () => {
+    try {
+      const selectedFile = (await invoke("select_json_file")) as string;
+      if (selectedFile) {
+        const collection = (await invoke("load_collection", {
+          filePath: selectedFile,
+        })) as Collection;
+        
+        // 检查是否已经存在相同的collection
+        const existingIndex = collections.findIndex(c => c.filePath === selectedFile);
+        if (existingIndex !== -1) {
+          // 如果存在，更新该collection
+          const updatedCollections = [...collections];
+          updatedCollections[existingIndex] = collection;
+          setCollections(updatedCollections);
+        } else {
+          // 如果不存在，添加新的collection
+          setCollections([...collections, collection]);
+        }
+        setErrorMessage("");
+      }
+    } catch (error) {
+      console.error("打开 collection 失败:", error);
+      setErrorMessage(`打开 Collection 失败: ${error}`);
     }
   };
 
@@ -134,6 +171,7 @@ function App() {
         setCollections(updatedCollections);
       } catch (error) {
         console.error("保存 API 请求失败:", error);
+        setErrorMessage(`保存 API 请求失败: ${error}`);
       }
     }
   };
@@ -147,82 +185,93 @@ function App() {
         <Navbar />
 
         {/* Main content */}
-        <main className="flex-1 p-6 lg:p-8">
-          <div className="max-w-4xl mx-auto">
-            <div className="hero min-h-screen">
-              <div className="hero-content text-center">
-                <div className="max-w-md">
-                  <h1 className="text-5xl font-bold mb-8">
-                    Welcome to Tauri + React
-                  </h1>
-
-                  <div className="flex justify-center gap-6 mb-8">
-                    <a
-                      href="https://vitejs.dev"
-                      target="_blank"
-                      className="transition-transform hover:scale-110"
-                    >
-                      <img
-                        src="/vite.svg"
-                        className="w-16 h-16"
-                        alt="Vite logo"
-                      />
-                    </a>
-                    <a
-                      href="https://tauri.app"
-                      target="_blank"
-                      className="transition-transform hover:scale-110"
-                    >
-                      <img
-                        src="/tauri.svg"
-                        className="w-16 h-16"
-                        alt="Tauri logo"
-                      />
-                    </a>
-                    <a
-                      href="https://reactjs.org"
-                      target="_blank"
-                      className="transition-transform hover:scale-110"
-                    >
-                      <img
-                        src={reactLogo}
-                        className="w-16 h-16"
-                        alt="React logo"
-                      />
-                    </a>
+        <main className="flex-1 p-8 lg:p-12">
+          <div className="max-w-2xl">
+            {/* 产品Logo和名称 */}
+            <div className="mb-8">
+              <div className="flex items-center gap-4 mb-4">
+                <div className="avatar placeholder">
+                  <div className="bg-primary text-primary-content rounded-2xl w-16 h-16">
+                    <span className="text-2xl font-bold flex items-center justify-center w-full h-full">
+                      P
+                    </span>
                   </div>
-
-                  <p className="mb-8 text-lg">
-                    Click on the Tauri, Vite, and React logos to learn more.
-                  </p>
-
-                  <form
-                    className="card bg-base-100 shadow-xl p-6"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      greet();
-                    }}
-                  >
-                    <div className="form-control gap-4">
-                      <input
-                        type="text"
-                        placeholder="Enter a name..."
-                        className="input input-bordered input-primary w-full"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                      <button type="submit" className="btn btn-primary">
-                        Greet
-                      </button>
-                    </div>
-                  </form>
-
-                  {greetMsg && (
-                    <div className="alert alert-success mt-6">
-                      <span>{greetMsg}</span>
-                    </div>
-                  )}
                 </div>
+                <div>
+                  <h1 className="text-4xl font-bold">papi</h1>
+                </div>
+              </div>
+              <p className="text-lg text-base-content/60">
+                Opensource IDE for exploring and testing APIs
+              </p>
+            </div>
+
+            {/* COLLECTIONS 分组 */}
+            <div className="mb-12">
+              <h2 className="text-sm font-semibold text-base-content/60 uppercase tracking-wider mb-4">
+                COLLECTIONS
+              </h2>
+              <div className="space-y-3">
+                <button
+                  className="flex items-center gap-3 text-left hover:bg-base-200 p-3 rounded-lg w-full transition-colors"
+                  onClick={() => setShowCreateModal(true)}
+                >
+                  <Plus className="w-5 h-5 text-base-content/70" />
+                  <span className="text-base">Create Collection</span>
+                </button>
+                <button
+                  className="flex items-center gap-3 text-left hover:bg-base-200 p-3 rounded-lg w-full transition-colors"
+                  onClick={openCollection}
+                >
+                  <Copy className="w-5 h-5 text-base-content/70" />
+                  <span className="text-base">Open Collection</span>
+                </button>
+                <button
+                  className="flex items-center gap-3 text-left hover:bg-base-200 p-3 rounded-lg w-full transition-colors"
+                  onClick={() => {
+                    // TODO: 实现导入Collection功能
+                    console.log("Import collection clicked");
+                  }}
+                >
+                  <Download className="w-5 h-5 text-base-content/70" />
+                  <span className="text-base">Import Collection</span>
+                </button>
+              </div>
+            </div>
+
+            {/* LINKS 分组 */}
+            <div>
+              <h2 className="text-sm font-semibold text-base-content/60 uppercase tracking-wider mb-4">
+                LINKS
+              </h2>
+              <div className="space-y-3">
+                <a
+                  href="https://github.com/your-username/papi"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 text-left hover:bg-base-200 p-3 rounded-lg w-full transition-colors"
+                >
+                  <BookOpen className="w-5 h-5 text-base-content/70" />
+                  <span className="text-base">Documentation</span>
+                </a>
+                <a
+                  href="https://github.com/your-username/papi/issues"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 text-left hover:bg-base-200 p-3 rounded-lg w-full transition-colors"
+                >
+                  <Bug className="w-5 h-5 text-base-content/70" />
+                  <span className="text-base">Report Issues</span>
+                </a>
+                <a
+                  href="https://github.com/your-username/papi"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 text-left hover:bg-base-200 p-3 rounded-lg w-full transition-colors"
+                >
+                  <Github className="w-5 h-5 text-base-content/70" />
+                  <span className="text-base">GitHub</span>
+                </a>
               </div>
             </div>
           </div>
@@ -275,10 +324,7 @@ function App() {
                   </li>
                   <li>
                     <a
-                      onClick={() => {
-                        // TODO: 实现打开 Collection 的逻辑
-                        console.log("Open collection clicked");
-                      }}
+                      onClick={openCollection}
                       className="flex items-center gap-2"
                     >
                       <FolderOpen className="w-4 h-4" />
@@ -292,7 +338,34 @@ function App() {
 
           {/* 第二行：接口集合树形结构 */}
           <div className="flex-1 overflow-y-auto p-4">
+            {/* 错误提示 */}
+            {errorMessage && (
+              <div className="alert alert-error mb-4">
+                <span>{errorMessage}</span>
+                <button
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => setErrorMessage("")}
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+            
             <div className="space-y-2">
+              {/* 搜索框 */}
+              <div className="mb-4">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none z-10" />
+                  <input
+                    type="text"
+                    placeholder="搜索API请求..."
+                    className="input input-bordered input-sm w-full pl-10 pr-3"
+                    value={searchKeyword}
+                    onChange={(e) => setSearchKeyword(e.target.value)}
+                  />
+                </div>
+              </div>
+
               {/* 添加新集合按钮 */}
               <div className="mb-4">
                 <button
@@ -304,19 +377,8 @@ function App() {
                 </button>
               </div>
 
-              {/* 搜索框 */}
-              <div className="mb-4">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="搜索API请求..."
-                    className="input input-bordered input-sm w-full pl-9"
-                    value={searchKeyword}
-                    onChange={(e) => setSearchKeyword(e.target.value)}
-                  />
-                </div>
-              </div>
+              {/* 分隔符 */}
+              <div className="divider my-2"></div>
 
               {/* Collections */}
               {filteredCollections.length > 0 ? (
