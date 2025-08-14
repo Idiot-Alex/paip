@@ -18,10 +18,12 @@ import { Collection, ApiRequest } from "../types";
 interface CollectionSidebarProps {
   collections: Collection[];
   searchKeyword: string;
+  selectedRequest: ApiRequest | null;
   onSearchChange: (keyword: string) => void;
   onCreateCollection: () => void;
   onOpenCollection: () => void;
   onNewRequest: (collectionId: string) => void;
+  onRequestSelect: (request: ApiRequest) => void;
   onRenameCollection: (collectionId: string) => void;
   onRemoveCollection: (collectionId: string) => void;
   onRenameRequest: (collectionId: string, requestId: string) => void;
@@ -36,10 +38,12 @@ interface CollectionSidebarProps {
 export default function CollectionSidebar({
   collections,
   searchKeyword,
+  selectedRequest,
   onSearchChange,
   onCreateCollection,
   onOpenCollection,
   onNewRequest,
+  onRequestSelect,
   onRenameCollection,
   onRemoveCollection,
   onRenameRequest,
@@ -295,7 +299,12 @@ export default function CollectionSidebar({
                     {collection.requests.map((request) => (
                       <div
                         key={request.id}
-                        className="group flex items-center justify-between px-2 py-1.5 hover:bg-gray-100 cursor-pointer rounded ml-1"
+                        className={`group flex items-center justify-between px-2 py-1.5 cursor-pointer rounded ml-1 ${
+                          selectedRequest?.id === request.id
+                            ? "bg-blue-100 border-l-2 border-blue-500"
+                            : "hover:bg-gray-100"
+                        }`}
+                        onClick={() => onRequestSelect(request)}
                       >
                         <div className="flex items-center gap-2">
                           <span

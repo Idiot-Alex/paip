@@ -6,6 +6,7 @@ import WelcomeScreen from "./components/WelcomeScreen";
 import CollectionSidebar from "./components/CollectionSidebar";
 import NewRequestModal from "./components/NewRequestModal";
 import CreateCollectionModal from "./components/CreateCollectionModal";
+import RequestDetail from "./components/RequestDetail";
 import "./App.css";
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
   const [errorMessage, setErrorMessage] = useState("");
   const [showNewRequestModal, setShowNewRequestModal] = useState(false);
   const [selectedCollectionId, setSelectedCollectionId] = useState("");
+  const [selectedRequest, setSelectedRequest] = useState<ApiRequest | null>(null);
 
   const addCollection = async (name: string, path: string) => {
     try {
@@ -298,6 +300,41 @@ function App() {
     setShowNewRequestModal(true);
   };
 
+  const handleRequestSelect = (request: ApiRequest) => {
+    setSelectedRequest(request);
+  };
+
+  const handleRequestUpdate = (updatedRequest: ApiRequest) => {
+    const collection = collections.find(c => 
+      c.requests.some(r => r.id === updatedRequest.id)
+    );
+    if (!collection) return;
+
+    const updatedCollection = {
+      ...collection,
+      requests: collection.requests.map(r => 
+        r.id === updatedRequest.id ? updatedRequest : r
+      )
+    };
+
+    // Update collections state
+    setCollections(collections.map(c => 
+      c.id === collection.id ? updatedCollection : c
+    ));
+    
+    // Update selected request
+    setSelectedRequest(updatedRequest);
+    
+    // Save to file
+    invoke("save_collection", {
+      filePath: updatedCollection.filePath,
+      collection: updatedCollection,
+    }).catch(error => {
+      console.error("保存请求更新失败:", error);
+      setErrorMessage(`保存请求更新失败: ${error}`);
+    });
+  };
+
   return (
     <div className="drawer lg:drawer-open">
       <input id="drawer-toggle" type="checkbox" className="drawer-toggle" />
@@ -305,10 +342,18 @@ function App() {
       {/* Drawer content - main content area */}
       <div className="drawer-content flex flex-col">
         <Navbar />
-        <WelcomeScreen
-          onCreateCollection={() => setShowCreateModal(true)}
-          onOpenCollection={openCollection}
-        />
+        {selectedRequest ? (
+          <RequestDetail 
+            request={selectedRequest}
+            onRun={runRequest}
+            onUpdate={handleRequestUpdate}
+          />
+        ) : (
+          <WelcomeScreen
+            onCreateCollection={() => setShowCreateModal(true)}
+            onOpenCollection={openCollection}
+          />
+        )}
       </div>
 
       {/* Drawer sidebar */}
@@ -321,10 +366,12 @@ function App() {
         <CollectionSidebar
           collections={collections}
           searchKeyword={searchKeyword}
+          selectedRequest={selectedRequest}
           onSearchChange={setSearchKeyword}
           onCreateCollection={() => setShowCreateModal(true)}
           onOpenCollection={openCollection}
           onNewRequest={handleNewRequest}
+          onRequestSelect={handleRequestSelect}
           onRenameCollection={renameCollection}
           onRemoveCollection={removeCollection}
           onRenameRequest={renameRequest}
